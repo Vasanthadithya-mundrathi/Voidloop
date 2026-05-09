@@ -1,0 +1,107 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "stageId": { "type": "string" },
+    "stageNumber": { "type": "integer", "minimum": 1, "maximum": 9 },
+    "stageName": { "type": "string" },
+    "biome": {
+      "type": "string",
+      "enum": ["orbit_ruins", "solar_wreckage", "void_nebula", "asteroid_belt", "crystal_sector"]
+    },
+    "difficultyBudget": { "type": "number", "minimum": 1, "maximum": 100 },
+    "storyBeat": { "type": "string" },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "palette": { "type": "string", "enum": ["blue_neon", "purple_void", "orange_solar", "green_toxic"] },
+        "layers": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["stars", "planet", "nebula", "asteroids", "debris"] },
+          "minItems": 1,
+          "maxItems": 4
+        }
+      },
+      "required": ["palette", "layers"]
+    },
+    "enemyWaves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enemyType": { "type": "string", "enum": ["swarm", "tank", "sniper", "charger", "shield"] },
+          "count": { "type": "integer", "minimum": 1, "maximum": 20 },
+          "spawnPattern": { "type": "string", "enum": ["left_right", "circle", "top_rain", "spiral", "split"] },
+          "delayMs": { "type": "integer", "minimum": 300, "maximum": 5000 }
+        },
+        "required": ["enemyType", "count", "spawnPattern", "delayMs"]
+      }
+    },
+    "boss": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "template": { "type": "string", "enum": ["orbital_titan", "void_serpent", "laser_fortress", "hive_core"] },
+        "name": { "type": "string" },
+        "phases": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["laser_sweep", "drone_summon", "gravity_pulse", "shield_rotate"] },
+          "maxItems": 3
+        },
+        "weakness": { "type": "string", "enum": ["spread_fire", "dash_attack", "close_range", "weak_point"] }
+      },
+      "required": ["enabled", "template", "name", "phases", "weakness"]
+    },
+    "powerUps": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "effect": {
+            "type": "string",
+            "enum": ["split_shot", "shield_boost", "fire_rate", "dash_damage", "health_leech", "orbit_drone", "plasma_burst", "slow_field"]
+          },
+          "rarity": { "type": "string", "enum": ["common", "rare", "epic"] },
+          "tradeoff": { "type": "string" }
+        },
+        "required": ["name", "effect", "rarity", "tradeoff"]
+      }
+    },
+    "alienWiki": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entityName": { "type": "string" },
+        "entityType": { "type": "string", "enum": ["enemy", "boss", "hazard"] },
+        "threatLevel": { "type": "string", "enum": ["low", "medium", "high", "extreme"] },
+        "behavior": { "type": "string" },
+        "weakness": { "type": "string" },
+        "commanderAdvice": { "type": "string" },
+        "lore": { "type": "string" }
+      },
+      "required": ["entityName", "entityType", "threatLevel", "behavior", "weakness", "commanderAdvice", "lore"]
+    }
+  },
+  "required": [
+    "stageId",
+    "stageNumber",
+    "stageName",
+    "biome",
+    "difficultyBudget",
+    "storyBeat",
+    "background",
+    "enemyWaves",
+    "boss",
+    "powerUps",
+    "alienWiki"
+  ]
+}
