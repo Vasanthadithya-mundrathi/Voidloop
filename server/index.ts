@@ -79,11 +79,28 @@ function enforceStageContract(stage: StagePlan, request: StageRequest): StagePla
   const candidate: StagePlan = structuredClone(stage)
   candidate.stageNumber = nextStageNumber
 
+  candidate.hazards ??= {
+    asteroids: {
+      enabled: true,
+      count: nextStageNumber >= 3 ? 9 : 6,
+      speed: nextStageNumber >= 3 ? 112 : 84,
+    },
+  }
+
   if (nextStageNumber >= 3) {
     candidate.boss.enabled = true
     candidate.boss.template = 'hive_core'
     candidate.boss.weakness = 'weak_point'
     candidate.difficultyBudget = Math.max(candidate.difficultyBudget, 54)
+    candidate.boss.runtime = {
+      health: Math.min(candidate.boss.runtime?.health ?? 94, 108),
+      attackCadenceMs: candidate.boss.runtime?.attackCadenceMs ?? 3600,
+      telegraphMs: candidate.boss.runtime?.telegraphMs ?? 1250,
+      weakPointWindowMs: candidate.boss.runtime?.weakPointWindowMs ?? 2350,
+      spawnDelayMs: candidate.boss.runtime?.spawnDelayMs ?? 3400,
+    }
+    candidate.hazards.asteroids.count = Math.min(candidate.hazards.asteroids.count, 10)
+    candidate.hazards.asteroids.speed = Math.min(candidate.hazards.asteroids.speed, 130)
     if (candidate.boss.phases.length < 2) {
       candidate.boss.phases = ['drone_summon', 'laser_sweep', 'gravity_pulse'] satisfies StagePlan['boss']['phases']
     }
@@ -93,6 +110,13 @@ function enforceStageContract(stage: StagePlan, request: StageRequest): StagePla
   }
 
   if (candidate.boss.enabled) {
+    candidate.boss.runtime ??= {
+      health: 82,
+      attackCadenceMs: 3900,
+      telegraphMs: 1150,
+      weakPointWindowMs: 1900,
+      spawnDelayMs: 4800,
+    }
     candidate.alienWiki.entityName = candidate.boss.name
     candidate.alienWiki.entityType = 'boss'
     candidate.alienWiki.threatLevel = nextStageNumber >= 3 ? 'extreme' : candidate.alienWiki.threatLevel
@@ -124,9 +148,11 @@ app.post('/api/generate-intro', asyncRoute(async (body: { seed?: string }) => {
 app.post('/api/generate-stage', asyncRoute(async (body: unknown) => {
   const request = StageRequestSchema.parse(body)
   let stage
+  let source: 'gemini' | 'codex' | 'local' = 'local'
   if (env.directorProvider === 'gemini') {
     try {
       stage = await gemini.generateStage(request)
+      source = 'gemini'
     } catch (error) {
       console.warn(`Gemini director failed; trying Codex/local fallback: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -134,20 +160,24 @@ app.post('/api/generate-stage', asyncRoute(async (body: unknown) => {
 
   if (!stage && codexDirector.isConfigured()) {
     stage = await codexDirector.generateStage(request)
+    source = 'codex'
   }
 
   if (!stage && gemini.isConfigured()) {
     stage = await gemini.generateStage(request)
+    source = 'gemini'
   }
 
   if (!stage) {
     stage = createLocalStagePlan(request)
+    source = 'local'
   }
 
   const parsedStage = enforceStageContract(StagePlanSchema.parse(stage), request)
   return {
     stage: parsedStage,
-    a2uiMessages: A2UIMessagesSchema.parse(stagePreviewSurface(parsedStage, request.playerProfile)),
+    source,
+    a2uiMessages: A2UIMessagesSchema.parse(stagePreviewSurface(parsedStage, request.playerProfile, source)),
   }
 }))
 

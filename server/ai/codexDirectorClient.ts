@@ -41,6 +41,8 @@ export class CodexDirectorClient {
       'The player defends Earth orbit. Keep dialogue short, cinematic, and readable.',
       'Fairness rules: no unavoidable attacks, no enemy spawn on the player, boss attacks need warning.',
       'Boss phases are interpreted by Phaser as warning -> attack -> recovery. Pick readable phase names from the schema.',
+      'Boss runtime should be killable for a demo: finale health 80-105, telegraph 1100-1500ms, weak point window 2000-2600ms.',
+      'Hazards must include readable asteroid drift, but keep it fair during boss fights.',
       'Approved gameplay values are enforced by the JSON schema.',
       'Each powerUp must include tradeoff. Use an empty string when there is no tradeoff.',
       'boss.name must always be a non-empty string, even when boss.enabled is false.',

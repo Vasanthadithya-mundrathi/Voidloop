@@ -71,7 +71,7 @@ export type VoidloopState = {
   confirmCodename: (codename: string) => void
   setDirectorStatus: (status: DirectorStatus, error?: string | null) => void
   setSubagentStatus: (status: DirectorStatus, error?: string | null) => void
-  setNextStage: (stage: StagePlan, a2uiMessages?: A2UIMessage[]) => void
+  setNextStage: (stage: StagePlan, a2uiMessages?: A2UIMessage[], source?: string) => void
   activateNextStage: () => void
   setActiveStage: (stage: StagePlan) => void
   setMode: (mode: GameMode) => void
@@ -170,7 +170,7 @@ export const useGameStore = create<VoidloopState>((set, get) => ({
     }),
   setDirectorStatus: (directorStatus, directorError = null) => set({ directorStatus, directorError }),
   setSubagentStatus: (subagentStatus, subagentError = null) => set({ subagentStatus, subagentError }),
-  setNextStage: (stage, latestStageA2UI = []) =>
+  setNextStage: (stage, latestStageA2UI = [], source = 'runtime director') =>
     set({
       nextStage: stage,
       directorStatus: 'ready',
@@ -182,7 +182,7 @@ export const useGameStore = create<VoidloopState>((set, get) => ({
       aiMessages: appendMessages(get().aiMessages, [
         {
           speaker: 'Game Director',
-          text: `Stage ${stage.stageNumber} built: ${stage.stageName}. Reasoning summary: ${stage.storyBeat}`,
+          text: `Stage ${stage.stageNumber} built by ${source}: ${stage.stageName}. Reasoning summary: ${stage.storyBeat}`,
           tone: 'system',
         },
         {

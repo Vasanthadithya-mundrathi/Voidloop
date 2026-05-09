@@ -53,9 +53,21 @@
           "items": { "type": "string", "enum": ["laser_sweep", "drone_summon", "gravity_pulse", "shield_rotate"] },
           "maxItems": 3
         },
-        "weakness": { "type": "string", "enum": ["spread_fire", "dash_attack", "close_range", "weak_point"] }
+        "weakness": { "type": "string", "enum": ["spread_fire", "dash_attack", "close_range", "weak_point"] },
+        "runtime": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "health": { "type": "integer", "minimum": 48, "maximum": 140 },
+            "attackCadenceMs": { "type": "integer", "minimum": 2600, "maximum": 5200 },
+            "telegraphMs": { "type": "integer", "minimum": 900, "maximum": 1800 },
+            "weakPointWindowMs": { "type": "integer", "minimum": 1400, "maximum": 3000 },
+            "spawnDelayMs": { "type": "integer", "minimum": 1200, "maximum": 6500 }
+          },
+          "required": ["health", "attackCadenceMs", "telegraphMs", "weakPointWindowMs", "spawnDelayMs"]
+        }
       },
-      "required": ["enabled", "template", "name", "phases", "weakness"]
+      "required": ["enabled", "template", "name", "phases", "weakness", "runtime"]
     },
     "powerUps": {
       "type": "array",
@@ -89,6 +101,23 @@
         "lore": { "type": "string" }
       },
       "required": ["entityName", "entityType", "threatLevel", "behavior", "weakness", "commanderAdvice", "lore"]
+    },
+    "hazards": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "asteroids": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "count": { "type": "integer", "minimum": 0, "maximum": 14 },
+            "speed": { "type": "integer", "minimum": 45, "maximum": 180 }
+          },
+          "required": ["enabled", "count", "speed"]
+        }
+      },
+      "required": ["asteroids"]
     }
   },
   "required": [
@@ -102,6 +131,7 @@
     "enemyWaves",
     "boss",
     "powerUps",
-    "alienWiki"
+    "alienWiki",
+    "hazards"
   ]
 }

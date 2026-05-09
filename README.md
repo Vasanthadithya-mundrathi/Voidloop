@@ -15,8 +15,8 @@ The player defends Earth orbit as a named pilot. The game watches accuracy, dama
 - Three-stage demo flow: codename -> Level 1 -> generated Stage 2 -> generated Stage 3 boss.
 - Phaser shooter with movement, shooting, enemies, waves, collisions, health, score, power-ups, boss attacks, game-over screen, and victory screen.
 - Clean left-side AI comms feed with no user input.
-- Codename input, power-up choice, reset, and mode button live inside the cockpit/game viewport.
-- A2UI-style mission, AlienWiki, power-up, stage preview, boss warning, mode, and subagent surfaces.
+- Codename input, power-up choice, reset, lives, and mode button live inside the cockpit/game viewport.
+- A2UI mission, AlienWiki, power-up, stage preview, boss warning, mode, victory, defeat, and subagent surfaces.
 - Gemini Game Director for structured stage/story/boss/power-up generation.
 - Codex headless director fallback for demo safety when Gemini is unavailable or overloaded.
 - Blaxel Subagent for Starmate and Voidmind mode decisions.
@@ -61,10 +61,10 @@ VOIDLOOP uses a locked generation pipeline:
 2. Zustand derives a player profile: accuracy, movement bias, aggression, weakness, preferred upgrade, and recommendation.
 3. The frontend asks the backend for the next stage through `/api/generate-stage`.
 4. Gemini receives the player profile, current level, and current mode, then returns JSON only.
-5. The backend validates the response with Zod using the stage schema.
-6. The backend enforces demo rules, including Stage 3 always having a boss.
+5. The backend validates the response with Zod using the stage schema, including boss runtime tuning and asteroid hazards.
+6. The backend enforces demo rules, including Stage 3 always having a killable boss with warning windows.
 7. If Gemini fails or gets overloaded, Codex runs headless with a JSON schema and returns a fallback stage. If that fails, a local deterministic stage factory is used.
-8. The backend returns both the validated `stage` and generated `a2uiMessages`.
+8. The backend returns the validated `stage`, the generation `source`, and generated `a2uiMessages`.
 9. React renders the A2UI surface on the left panel and passes the stage to Phaser through Zustand.
 10. Phaser applies only approved gameplay values: enemy types, spawn patterns, boss phases, background palette, and power-up effects.
 
@@ -76,10 +76,10 @@ AI decides design. The game engine enforces rules.
 
 ## A2UI In This Project
 
-The project uses A2UI v0.8-style JSONL messages, not a static hardcoded panel. Each generated surface is delivered as:
+The project uses A2UI v0.8 JSONL-style message ordering, not a static hardcoded panel. Each generated surface is delivered as:
 
 - `surfaceUpdate`: component tree definition.
-- `dataModelUpdate`: runtime data for that surface.
+- `dataModelUpdate`: typed adjacency-list data entries for that surface.
 - `beginRendering`: tells the client which component root to render.
 
 Current A2UI surfaces:
@@ -90,6 +90,8 @@ Current A2UI surfaces:
 - Mode switch status.
 - Next-stage preview.
 - Boss warning.
+- Victory result.
+- Game-over result.
 - Starmate/Voidmind subagent alert.
 
 The renderer is intentionally small and fixed-schema for demo reliability, but the data and surface messages are produced at runtime.
@@ -100,11 +102,13 @@ Gemini is used for structured JSON generation only. It does not write or execute
 
 Gemini generates:
 
+- mission intro, planet, faction, and first AlienWiki entry
 - stage name and biome
 - story beat
 - background palette and layers
 - enemy waves
-- boss template, name, phases, and weakness
+- boss template, name, phases, weakness, and runtime tuning
+- asteroid hazard count and speed
 - three power-ups
 - AlienWiki entry
 - A2UI stage preview data
@@ -146,6 +150,8 @@ The visible product is not a chatbot. The debug toggle shows runtime/provider st
 
 - Boss attacks follow: warning -> attack -> recovery.
 - Stage 3 always has a boss.
+- Bosses include validated runtime tuning: health, cadence, telegraph, weak-point window, and spawn delay.
+- Asteroids are generated as readable hazards, not only background decoration.
 - Voidmind can add pressure but must leave safe lanes.
 - Starmate can shield, mark weak points, warn, or assist fire, but cannot make the player invincible.
 - Power-ups must visibly change gameplay quickly.
@@ -166,7 +172,7 @@ The visible product is not a chatbot. The debug toggle shows runtime/provider st
    - Voidmind
    - Neutral
 7. Reach Stage 3 and fight the Hive Core boss.
-8. Show either the victory or defeat overlay.
+8. Show either the A2UI victory or A2UI game-over overlay.
 
 ## Run Locally
 
@@ -248,7 +254,7 @@ These routes are not part of the public game loop; they exist to test boss healt
 - Blaxel model gateway
 - Codex CLI fallback
 - CopilotKit runtime/provider
-- A2UI-style JSONL surfaces
+- A2UI v0.8 JSONL-style surfaces
 
 ## Assets
 

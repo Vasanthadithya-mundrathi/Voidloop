@@ -689,6 +689,18 @@ button.active {
   box-shadow: 0 20px 52px rgba(0, 0, 0, 0.38);
 }
 
+.end-console {
+  width: min(580px, 100%);
+  border-color: rgba(255, 209, 102, 0.28);
+}
+
+.end-console .a2ui-card {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
 .intro-console form,
 .intro-console label {
   display: grid;

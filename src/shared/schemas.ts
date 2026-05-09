@@ -68,6 +68,24 @@ export const PowerUpOptionSchema = z.object({
 })
 export type PowerUpOption = z.infer<typeof PowerUpOptionSchema>
 
+export const BossRuntimeSchema = z.object({
+  health: z.number().int().min(48).max(140),
+  attackCadenceMs: z.number().int().min(2600).max(5200),
+  telegraphMs: z.number().int().min(900).max(1800),
+  weakPointWindowMs: z.number().int().min(1400).max(3000),
+  spawnDelayMs: z.number().int().min(1200).max(6500),
+})
+export type BossRuntime = z.infer<typeof BossRuntimeSchema>
+
+export const HazardPlanSchema = z.object({
+  asteroids: z.object({
+    enabled: z.boolean(),
+    count: z.number().int().min(0).max(14),
+    speed: z.number().int().min(45).max(180),
+  }),
+})
+export type HazardPlan = z.infer<typeof HazardPlanSchema>
+
 export const StagePlanSchema = z.object({
   stageId: z.string().min(1).max(40),
   stageNumber: z.number().int().min(1).max(9),
@@ -99,9 +117,11 @@ export const StagePlanSchema = z.object({
     name: z.string().min(1).max(40),
     phases: z.array(z.enum(['laser_sweep', 'drone_summon', 'gravity_pulse', 'shield_rotate'])).max(3),
     weakness: z.enum(['spread_fire', 'dash_attack', 'close_range', 'weak_point']),
+    runtime: BossRuntimeSchema.optional(),
   }),
   powerUps: z.array(PowerUpOptionSchema).length(3),
   alienWiki: AlienWikiEntrySchema,
+  hazards: HazardPlanSchema.optional(),
 })
 export type StagePlan = z.infer<typeof StagePlanSchema>
 
@@ -252,9 +272,25 @@ export type A2UIComponent =
   | { id: string; component: { Badge: { label: BoundString; tone?: string } } }
   | { id: string; component: { Divider: Record<string, never> } }
 
+export type A2UIDataEntry = {
+  key: string
+  valueString?: string
+  valueNumber?: number
+  valueBoolean?: boolean
+  valueMap?: A2UIDataEntry[]
+}
+
+export const A2UIDataEntrySchema: z.ZodType<A2UIDataEntry> = z.lazy(() => z.object({
+  key: z.string(),
+  valueString: z.string().optional(),
+  valueNumber: z.number().optional(),
+  valueBoolean: z.boolean().optional(),
+  valueMap: z.array(A2UIDataEntrySchema).optional(),
+}))
+
 export type A2UIMessage =
   | { surfaceUpdate: { surfaceId: string; components: A2UIComponent[] } }
-  | { dataModelUpdate: { surfaceId: string; contents: Record<string, unknown> } }
+  | { dataModelUpdate: { surfaceId: string; contents: A2UIDataEntry[] } }
   | { beginRendering: { surfaceId: string; root: string; catalogId?: string } }
   | { deleteSurface: { surfaceId: string } }
 
@@ -268,7 +304,7 @@ export const A2UIMessageSchema = z.union([
   z.object({
     dataModelUpdate: z.object({
       surfaceId: z.string(),
-      contents: z.record(z.string(), z.unknown()),
+      contents: z.array(A2UIDataEntrySchema),
     }),
   }),
   z.object({
@@ -288,6 +324,7 @@ export const A2UIMessagesSchema = z.array(A2UIMessageSchema)
 export const StageGenerationResponseSchema = z.object({
   stage: StagePlanSchema,
   a2uiMessages: A2UIMessagesSchema,
+  source: z.enum(['gemini', 'codex', 'local']).optional(),
 })
 export type StageGenerationResponse = z.infer<typeof StageGenerationResponseSchema>
 

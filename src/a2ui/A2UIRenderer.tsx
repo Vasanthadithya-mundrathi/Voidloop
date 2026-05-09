@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
-import type { A2UIComponent, A2UIMessage, BoundString } from '../shared/schemas'
+import type { A2UIComponent, A2UIDataEntry, A2UIMessage, BoundString } from '../shared/schemas'
 
 type A2UIRendererProps = {
   messages: A2UIMessage[]
@@ -112,7 +112,7 @@ function parseMessages(messages: A2UIMessage[]): RenderState | null {
       }
     }
     if ('dataModelUpdate' in message) {
-      data = { ...data, ...message.dataModelUpdate.contents }
+      data = { ...data, ...dataEntriesToObject(message.dataModelUpdate.contents) }
     }
     if ('beginRendering' in message) {
       root = message.beginRendering.root
@@ -121,4 +121,20 @@ function parseMessages(messages: A2UIMessage[]): RenderState | null {
 
   if (!root) return null
   return { root, components, data }
+}
+
+function dataEntriesToObject(entries: A2UIDataEntry[]): Record<string, unknown> {
+  const data: Record<string, unknown> = {}
+  for (const entry of entries) {
+    if (entry.valueMap) {
+      data[entry.key] = dataEntriesToObject(entry.valueMap)
+    } else if (entry.valueNumber !== undefined) {
+      data[entry.key] = entry.valueNumber
+    } else if (entry.valueBoolean !== undefined) {
+      data[entry.key] = entry.valueBoolean
+    } else {
+      data[entry.key] = entry.valueString ?? ''
+    }
+  }
+  return data
 }

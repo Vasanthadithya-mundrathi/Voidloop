@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { checkCopilotKitStatus, checkSubagentHealth, generateStage, getConfig, requestSubagentPlan } from './api/client'
+import { checkCopilotKitStatus, checkSubagentHealth, generateIntro, generateStage, getConfig, requestSubagentPlan } from './api/client'
 import { A2UIRenderer } from './a2ui/A2UIRenderer'
 import {
   alienWikiSurface,
@@ -8,6 +8,7 @@ import {
   missionIntroSurface,
   modeSurface,
   powerUpSurface,
+  runResultSurface,
   stagePreviewSurface,
   subagentAlertSurface,
 } from './a2ui/surfaces'
@@ -17,6 +18,7 @@ import { useGameStore } from './store/gameStore'
 import type { A2UIMessage, GameMode, PowerUpOption } from './shared/schemas'
 
 const modeOrder: GameMode[] = ['neutral', 'starmate', 'mastermind']
+let runtimeIntroRequested = false
 
 function a2uiSurfaceKey(messages: A2UIMessage[]) {
   for (const message of messages) {
@@ -77,7 +79,7 @@ function App() {
         currentLevel: store.activeStage.stageNumber,
         mode: store.mode,
       })
-      store.setNextStage(stage.stage, stage.a2uiMessages)
+      store.setNextStage(stage.stage, stage.a2uiMessages, stage.source ?? 'runtime director')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Director stage generation failed'
       store.setDirectorStatus('error', message)
@@ -98,6 +100,26 @@ function App() {
           text: `Director config: ${payload.directorProvider}. Gemini model: ${payload.geminiModel}. Codex remains the fallback pilot.`,
           tone: 'system',
         })
+        const qaMode = new URLSearchParams(window.location.search).get('qa')
+        if (payload.geminiConfigured && !qaMode && !runtimeIntroRequested) {
+          runtimeIntroRequested = true
+          void generateIntro(`voidloop-${Date.now()}`)
+            .then((introPlan) => {
+              useGameStore.getState().setIntro(introPlan)
+              useGameStore.getState().appendAiMessage({
+                speaker: 'Game Director',
+                text: `Gemini generated the mission intro: ${introPlan.missionTitle} over ${introPlan.planetName}.`,
+                tone: 'system',
+              })
+            })
+            .catch((error: unknown) => {
+              useGameStore.getState().appendAiMessage({
+                speaker: 'System',
+                text: `Gemini intro generation fell back to seeded Earth comms: ${error instanceof Error ? error.message : 'unknown error'}`,
+                tone: 'danger',
+              })
+            })
+        }
       })
       .catch((error: unknown) => {
         useGameStore.getState().setDirectorStatus('error', error instanceof Error ? error.message : 'Config request failed')
@@ -194,6 +216,8 @@ function App() {
       const defeatedTelemetry = { ...store.telemetry, damageTaken: 100 }
       useGameStore.setState({
         codename: 'QA Nova',
+        activeStage: finalBossSeed,
+        latestAlienWiki: finalBossSeed.alienWiki,
         phase: 'defeat',
         telemetry: defeatedTelemetry,
         gameMessage: 'Earth shield line failed. Reset the sim and run it back.',
@@ -203,6 +227,8 @@ function App() {
     if (qaMode === 'victory') {
       useGameStore.setState({
         codename: 'QA Nova',
+        activeStage: finalBossSeed,
+        latestAlienWiki: finalBossSeed.alienWiki,
         phase: 'victory',
         gameMessage: 'Earth shield stabilized. VOIDLOOP demo complete.',
       })
@@ -296,6 +322,10 @@ function App() {
   const subagentLabel = subagentStatus === 'generating' ? 'thinking' : subagentStatus === 'error' ? 'check' : 'ready'
   const visibleAiMessages = aiMessages.slice(-3)
   const hull = Math.max(0, 100 - telemetry.damageTaken)
+  const lives = Math.max(0, Math.ceil(hull / 34))
+  const runResultMessages = phase === 'victory' || phase === 'defeat'
+    ? runResultSurface(phase, activeStage, telemetry, codename)
+    : null
   const a2uiSurfaceSets: A2UIMessage[][] = [
     missionIntroSurface(intro, codename),
     modeSurface(mode),
@@ -307,6 +337,7 @@ function App() {
       : stagePreviewSurface(directorStatus === 'generating' ? null : activeStage, playerProfile),
     ...(nextStage ? [powerUpSurface(nextStage.powerUps)] : []),
     ...(activeStage.boss.enabled && phase === 'combat' ? [bossWarningSurface(activeStage)] : []),
+    ...(runResultMessages ? [runResultMessages] : []),
     latestSubagentA2UI.length > 0
       ? latestSubagentA2UI
       : subagentAlertSurface(latestSubagentPlan, subagentError),
@@ -432,6 +463,7 @@ function App() {
       <section className="game-panel" aria-label="VOIDLOOP playable game">
         <div className="game-topbar">
           <span>Captain {codename || 'Unregistered'}</span>
+          <span>Lives: {lives}</span>
           <span>Hull: {hull}%</span>
           <span>Score: {telemetry.kills * 100}</span>
           <span>Upgrades: {selectedPowerUps.length}</span>
@@ -491,10 +523,8 @@ function App() {
           )}
           {phase === 'defeat' && (
             <div className="game-overlay compact">
-              <div className="intro-console">
-                <p className="section-label">Earth Shield Critical</p>
-                <h2>Orbit line broken</h2>
-                <p>Astra can rewind the sim. The next run keeps the AI director, but the pilot gets another shot.</p>
+              <div className="intro-console end-console">
+                {runResultMessages && <A2UIRenderer messages={runResultMessages} />}
                 <button type="button" onClick={() => useGameStore.getState().resetRun()}>
                   Reset run
                 </button>
@@ -503,10 +533,8 @@ function App() {
           )}
           {phase === 'victory' && (
             <div className="game-overlay compact">
-              <div className="intro-console">
-                <p className="section-label">Earth Orbit Secure</p>
-                <h2>VOIDLOOP demo complete</h2>
-                <p>The director generated the run, the subagent entered the game, and Earth held the shield line.</p>
+              <div className="intro-console end-console">
+                {runResultMessages && <A2UIRenderer messages={runResultMessages} />}
                 <button type="button" onClick={() => useGameStore.getState().resetRun()}>
                   Reset run
                 </button>

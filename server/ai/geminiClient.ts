@@ -107,8 +107,20 @@ const stageJsonSchema = {
           maxItems: 3,
         },
         weakness: stringEnum(['spread_fire', 'dash_attack', 'close_range', 'weak_point']),
+        runtime: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            health: { type: 'integer', minimum: 48, maximum: 140 },
+            attackCadenceMs: { type: 'integer', minimum: 2600, maximum: 5200 },
+            telegraphMs: { type: 'integer', minimum: 900, maximum: 1800 },
+            weakPointWindowMs: { type: 'integer', minimum: 1400, maximum: 3000 },
+            spawnDelayMs: { type: 'integer', minimum: 1200, maximum: 6500 },
+          },
+          required: ['health', 'attackCadenceMs', 'telegraphMs', 'weakPointWindowMs', 'spawnDelayMs'],
+        },
       },
-      required: ['enabled', 'template', 'name', 'phases', 'weakness'],
+      required: ['enabled', 'template', 'name', 'phases', 'weakness', 'runtime'],
     },
     powerUps: {
       type: 'array',
@@ -117,6 +129,23 @@ const stageJsonSchema = {
       items: powerUpJsonSchema,
     },
     alienWiki: alienWikiJsonSchema,
+    hazards: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        asteroids: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            enabled: { type: 'boolean' },
+            count: { type: 'integer', minimum: 0, maximum: 14 },
+            speed: { type: 'integer', minimum: 45, maximum: 180 },
+          },
+          required: ['enabled', 'count', 'speed'],
+        },
+      },
+      required: ['asteroids'],
+    },
   },
   required: [
     'stageId',
@@ -130,6 +159,7 @@ const stageJsonSchema = {
     'boss',
     'powerUps',
     'alienWiki',
+    'hazards',
   ],
 }
 
@@ -203,6 +233,8 @@ export class GeminiGameDirectorClient {
         'The stage must adapt to the player profile and current mode.',
         'Keep all prose fields concise: one sentence each, under 180 characters.',
         'Boss design rule: boss phases must be readable as warning -> attack -> recovery, never instant damage.',
+        'Boss runtime rule: health should be killable in under 75 seconds; prefer 80-105 HP for the finale, telegraphMs 1100-1500, weakPointWindowMs 2000-2600.',
+        'Hazard rule: include asteroid hazards as readable drifting obstacles; keep count fair and never more than 10 during boss stages.',
         'When boss.enabled is true, alienWiki.entityName must match boss.name and alienWiki.entityType must be boss.',
         params.currentLevel + 1 >= 3
           ? 'This is the demo finale: boss.enabled must be true, template should be hive_core, weakness should be weak_point, and phases should include laser_sweep plus drone_summon or gravity_pulse.'

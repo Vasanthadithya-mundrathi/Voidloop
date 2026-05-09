@@ -55,6 +55,13 @@ export const stageOne: StagePlan = {
     name: 'Dormant Signal',
     phases: [],
     weakness: 'spread_fire',
+    runtime: {
+      health: 64,
+      attackCadenceMs: 3600,
+      telegraphMs: 1000,
+      weakPointWindowMs: 1700,
+      spawnDelayMs: 5200,
+    },
   },
   powerUps: [
     {
@@ -74,6 +81,13 @@ export const stageOne: StagePlan = {
     },
   ],
   alienWiki: firstEnemyEntry,
+  hazards: {
+    asteroids: {
+      enabled: true,
+      count: 5,
+      speed: 72,
+    },
+  },
 }
 
 export const finalBossSeed: StagePlan = {
@@ -113,6 +127,13 @@ export const finalBossSeed: StagePlan = {
     name: 'The Ion Maw',
     phases: ['laser_sweep', 'drone_summon', 'gravity_pulse'],
     weakness: 'weak_point',
+    runtime: {
+      health: 92,
+      attackCadenceMs: 3600,
+      telegraphMs: 1250,
+      weakPointWindowMs: 2300,
+      spawnDelayMs: 3600,
+    },
   },
   powerUps: [
     {
@@ -140,5 +161,12 @@ export const finalBossSeed: StagePlan = {
     weakness: 'Expose the central core during the warning pulse.',
     commanderAdvice: 'Wait for the telegraph, then fire into the marked center.',
     lore: 'The Maw is a living gate, grown around abandoned orbital machinery.',
+  },
+  hazards: {
+    asteroids: {
+      enabled: true,
+      count: 9,
+      speed: 104,
+    },
   },
 }

@@ -39,6 +39,13 @@ export function createLocalStagePlan(input: {
       name: isFinale ? 'The Earth-Eater Maw' : 'Relay Shadow',
       phases: isFinale ? ['drone_summon', 'laser_sweep', 'gravity_pulse'] : ['laser_sweep'],
       weakness: isFinale ? 'weak_point' : 'spread_fire',
+      runtime: {
+        health: isFinale ? 94 : 72,
+        attackCadenceMs: isFinale ? 3600 : 4000,
+        telegraphMs: isFinale ? 1250 : 1100,
+        weakPointWindowMs: isFinale ? 2400 : 1800,
+        spawnDelayMs: isFinale ? 3400 : 5200,
+      },
     },
     powerUps: [
       { name: 'Starmate Pulse', effect: 'shield_boost', rarity: 'rare' },
@@ -59,6 +66,13 @@ export function createLocalStagePlan(input: {
       lore: isFinale
         ? 'Earth Command calls it a living siege engine grown around a dead orbital gate.'
         : 'These shadows learned to mimic Earth relay pings before the first breach.',
+    },
+    hazards: {
+      asteroids: {
+        enabled: true,
+        count: isFinale ? 10 : 7,
+        speed: isFinale ? 118 : 88,
+      },
     },
   }
 }

@@ -17,6 +17,10 @@ type BossSprite = Phaser.Physics.Arcade.Sprite & {
   weakUntil: number
 }
 
+type HazardSprite = Phaser.Physics.Arcade.Sprite & {
+  hazardKind?: 'asteroid' | 'laser_gate'
+}
+
 type BossRuntimeDesign = {
   hp: number
   scale: number
@@ -26,6 +30,7 @@ type BossRuntimeDesign = {
   telegraphMs: number
   phaseCadenceMs: number
   recoveryMs: number
+  spawnDelayMs: number
 }
 
 const width = 960
@@ -145,6 +150,7 @@ export class CombatScene extends Phaser.Scene {
 
     this.updatePlayer(delta)
     this.updateEnemies(time)
+    this.updateHazards()
     this.updateBoss(time)
     this.updateStarmate(time)
     this.updateOrbitDrone(time, delta)
@@ -221,9 +227,11 @@ export class CombatScene extends Phaser.Scene {
     this.tintStage(stage)
     this.renderStageBackdrop(stage)
     this.scheduleWaves(stage)
+    this.scheduleAsteroids(stage)
 
     if (stage.boss.enabled) {
-      this.time.delayedCall(6500, () => this.spawnBoss(stage))
+      const spawnDelay = stage.boss.runtime?.spawnDelayMs ?? this.bossDesign(stage).spawnDelayMs
+      this.time.delayedCall(spawnDelay, () => this.spawnBoss(stage))
     }
   }
 
@@ -325,6 +333,31 @@ export class CombatScene extends Phaser.Scene {
       this.waveTimers.push(timer)
       offset += wave.count * 220 + wave.delayMs
     })
+  }
+
+  private scheduleAsteroids(stage: StagePlan) {
+    const plan = stage.hazards?.asteroids
+    if (!plan?.enabled || plan.count <= 0) return
+    const startDelay = stage.stageNumber >= 3 ? 1800 : 2600
+    for (let index = 0; index < plan.count; index += 1) {
+      const timer = this.time.delayedCall(startDelay + index * Phaser.Math.Between(700, 1250), () => {
+        if (useGameStore.getState().phase !== 'combat') return
+        this.spawnAsteroid(plan.speed)
+      })
+      this.waveTimers.push(timer)
+    }
+  }
+
+  private spawnAsteroid(speed: number) {
+    const asteroid = this.hazards.get(Phaser.Math.Between(58, width - 58), -48, 'meteor') as HazardSprite
+    asteroid.hazardKind = 'asteroid'
+    asteroid.setActive(true).setVisible(true).setDepth(6)
+    asteroid.setScale(Phaser.Math.FloatBetween(0.32, 0.58))
+    asteroid.setAlpha(0.9)
+    asteroid.setVelocity(Phaser.Math.Between(-28, 28), speed + Phaser.Math.Between(-12, 28))
+    asteroid.setAngularVelocity(Phaser.Math.Between(-90, 90))
+    asteroid.body!.setSize(54, 54)
+    asteroid.setData('hazardKind', 'asteroid')
   }
 
   private updatePlayer(delta: number) {
@@ -429,6 +462,16 @@ export class CombatScene extends Phaser.Scene {
     })
   }
 
+  private updateHazards() {
+    this.hazards.getChildren().forEach((item) => {
+      const hazard = item as HazardSprite
+      if (!hazard.active || hazard.getData('hazardKind') !== 'asteroid') return
+      if (hazard.y > height + 80 || hazard.x < -120 || hazard.x > width + 120) {
+        hazard.destroy()
+      }
+    })
+  }
+
   private enemyShoot(enemy: Phaser.Physics.Arcade.Sprite) {
     const bullet = this.enemyBullets.get(enemy.x, enemy.y + 24, 'enemyBullet') as Phaser.Physics.Arcade.Sprite
     bullet.setActive(true).setVisible(true).setScale(0.52).setDepth(8)
@@ -445,18 +488,20 @@ export class CombatScene extends Phaser.Scene {
     }[stage.boss.template]
 
     const pressure = Math.round(stage.difficultyBudget * 0.45) + stage.boss.phases.length * 8
+    const runtime = stage.boss.runtime
     const hp = stage.stageId.startsWith('qa_')
       ? 58
-      : Phaser.Math.Clamp(templateBase.hp + pressure, 70, 160)
+      : Phaser.Math.Clamp(runtime?.health ?? templateBase.hp + pressure, 58, 140)
     return {
       hp,
       scale: templateBase.scale,
       tint: templateBase.tint,
       coreColor: templateBase.coreColor,
       accentColor: templateBase.accentColor,
-      telegraphMs: stage.boss.template === 'hive_core' ? 980 : 860,
-      phaseCadenceMs: stage.boss.template === 'hive_core' ? 3100 : 2700,
-      recoveryMs: stage.boss.weakness === 'weak_point' ? 1450 : 1050,
+      telegraphMs: runtime?.telegraphMs ?? (stage.boss.template === 'hive_core' ? 1180 : 980),
+      phaseCadenceMs: runtime?.attackCadenceMs ?? (stage.boss.template === 'hive_core' ? 3600 : 3300),
+      recoveryMs: runtime?.weakPointWindowMs ?? (stage.boss.weakness === 'weak_point' ? 2300 : 1600),
+      spawnDelayMs: runtime?.spawnDelayMs ?? (stage.boss.template === 'hive_core' ? 3600 : 5200),
     }
   }
 
@@ -797,7 +842,9 @@ export class CombatScene extends Phaser.Scene {
     const plasmaBurst = Boolean(bullet.getData('plasmaBurst'))
     bullet.destroy()
     const weakHit = this.time.now < boss.weakUntil
-    const damage = weakHit || this.hasPowerUp('plasma_burst') ? 2 : 1
+    const damage = weakHit
+      ? plasmaBurst || this.hasPowerUp('plasma_burst') ? 4 : 3
+      : plasmaBurst || this.hasPowerUp('plasma_burst') ? 2 : 1
     boss.hp -= damage
     this.telemetry.shotsHit += 1
     boss.setTint(0xffd7f5)
@@ -917,9 +964,11 @@ export class CombatScene extends Phaser.Scene {
       const telegraph = this.add.rectangle(width / 2, y, width, 8, 0xff4d7d, 0.25).setDepth(4)
       this.tweens.add({ targets: telegraph, alpha: 0.75, yoyo: true, repeat: 4, duration: 120 })
       this.time.delayedCall(700 + index * 160, () => {
-        const gate = this.hazards.get(width / 2, y, 'enemyBullet') as Phaser.Physics.Arcade.Sprite
+        const gate = this.hazards.get(width / 2, y, 'enemyBullet') as HazardSprite
+        gate.hazardKind = 'laser_gate'
         gate.setDisplaySize(width, 12).setActive(true).setVisible(true).setDepth(6).setTint(0xff2d55)
         gate.body!.setSize(width, 12)
+        gate.setData('hazardKind', 'laser_gate')
         telegraph.destroy()
         this.time.delayedCall(durationMs, () => gate.destroy())
       })
